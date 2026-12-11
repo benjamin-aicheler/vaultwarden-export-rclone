@@ -62,8 +62,8 @@ shellcheck -S style export-and-upload.sh
 
 ## Dependencies
 
-- Pins live in `Dockerfile`: `node:26.12-alpine`, `rclone/rclone:1.75.2` and
-  `@bitwarden/cli@2026.10.0`.
+- Pins live in `Dockerfile`: `node:26.15-alpine`, `rclone/rclone:1.76.1` and
+  `@bitwarden/cli@2026.11.1`.
 - rclone is consumed through a **`FROM … AS rclone` stage**, not `COPY --from=rclone/rclone:tag`:
   Dependabot only tracks `FROM` lines. Do not "simplify" it back.
 - Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped. The CLI pin

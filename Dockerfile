@@ -1,8 +1,8 @@
 # Pinned base images: the rclone stage exists so the image reference is a real
 # FROM line (Dependabot tracks those reliably, not `COPY --from=image:tag`).
-FROM rclone/rclone:1.76.0 AS rclone
+FROM rclone/rclone:1.76.1 AS rclone
 
-FROM node:26.13-alpine
+FROM node:26.15-alpine
 
 # Copy the pre-compiled rclone binary and the CA bundle from the rclone image
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
@@ -10,7 +10,7 @@ COPY --from=rclone /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certific
 
 # Install Bitwarden CLI and 7zip
 RUN apk add --no-cache 7zip && \
-    npm install -g @bitwarden/cli@2026.10.0 && \
+    npm install -g @bitwarden/cli@2026.11.1 && \
     npm cache clean --force
 
 # Setup execution script
