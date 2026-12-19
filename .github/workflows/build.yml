@@ -140,8 +140,8 @@ jobs:
 
   dockerhub-description:
     name: Docker Hub description
-    # DOCKERHUB.md is the Docker Hub page: sync it from main. The token needs the
-    # read/write/delete scope, so it is a separate secret from the push token.
+    # DOCKERHUB.md is the Docker Hub page: sync it from main. This needs
+    # DOCKERHUB_TOKEN to have the read/write/delete scope.
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
@@ -153,6 +153,6 @@ jobs:
         uses: peter-evans/dockerhub-description@v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ env.IMAGE_DOCKERHUB }}
           readme-filepath: ./DOCKERHUB.md

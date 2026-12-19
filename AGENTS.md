@@ -99,6 +99,6 @@ shellcheck -S style export-and-upload.sh
 - Never commit secrets, tokens, vault exports, real hostnames or `.env` files.
 - Keep `USER app` and `HOME=/home/app`: the Bitwarden CLI writes its session/config there.
 - Docker Hub publishing uses the repository secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`;
-  GHCR uses the built-in `GITHUB_TOKEN`. The description sync uses its own
-  `DOCKERHUB_DESCRIPTION_TOKEN` (read/write/delete scope, which the push token should not have).
+  GHCR uses the built-in `GITHUB_TOKEN`. The description sync reuses `DOCKERHUB_TOKEN`, so that
+  token needs the read/write/delete scope.
   Never echo them, never ask for them in chat.
