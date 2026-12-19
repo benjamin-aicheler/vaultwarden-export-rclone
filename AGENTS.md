@@ -19,7 +19,7 @@ backup container: one POSIX `sh` script, one `Dockerfile`, one workflow, two mir
 | `export-and-upload.sh` | The entire job: validate config, `bw` login/unlock/export, optional `.7z`, `rclone` upload, retention. |
 | `Dockerfile` | Pinned base images, non-root user `app` (uid/gid `10001`, `HOME=/home/app`). |
 | `tests/harness.sh`, `tests/shims/` | The smoke-test suite and its `bw`/`7z`/`rclone` stand-ins. |
-| `.github/workflows/build.yml` | PR build + smoke test + harness; publish on `main` (`:dev`) and `v*` (`vX.Y`, `latest`). |
+| `.github/workflows/build.yml` | PR build + smoke test + harness; publish on `main` (`:dev`) and `v*` (`vX.Y`, `latest`); sync `DOCKERHUB.md` to Docker Hub from `main`. |
 | `README.md`, `DOCKERHUB.md` | Mirrored documentation — see *Documentation* below. |
 
 ## Behaviour contract
@@ -89,7 +89,9 @@ shellcheck -S style export-and-upload.sh
   backslash continuation silently truncates the command.
 - Action bumps arrive as Dependabot PRs that rewrite the `@vN` tag. Read the action's release notes before merging a major bump, and check that the workflow still parses (`actionlint`).
 - The *AI Disclosure* must stay true: name the assistant you actually use, and update the section in the same PR if the wording stops matching reality.
-- Copying `DOCKERHUB.md` into the Docker Hub description is a manual step for the maintainer.
+- The `dockerhub-description` job copies `DOCKERHUB.md` into the Docker Hub description on every push to `main`
+  (or a manual run on `main`). Docker Hub truncates above 25000 bytes, and the License section is at the end
+  of the file, so the smoke job fails when `DOCKERHUB.md` grows past that.
 - `.dockerignore` is not `.gitignore`: it only keeps files out of the build context.
 
 ## Security
@@ -97,4 +99,6 @@ shellcheck -S style export-and-upload.sh
 - Never commit secrets, tokens, vault exports, real hostnames or `.env` files.
 - Keep `USER app` and `HOME=/home/app`: the Bitwarden CLI writes its session/config there.
 - Docker Hub publishing uses the repository secrets `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`;
-  GHCR uses the built-in `GITHUB_TOKEN`. Never echo them, never ask for them in chat.
+  GHCR uses the built-in `GITHUB_TOKEN`. The description sync uses its own
+  `DOCKERHUB_DESCRIPTION_TOKEN` (read/write/delete scope, which the push token should not have).
+  Never echo them, never ask for them in chat.
