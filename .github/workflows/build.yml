@@ -75,6 +75,15 @@ jobs:
           fi
           echo "$out" | grep -q "not set" || { echo "expected a 'not set' message"; exit 1; }
 
+      - name: DOCKERHUB.md fits the Docker Hub size limit
+        run: |
+          set -euo pipefail
+          # Docker Hub truncates descriptions above 25000 bytes, which would cut
+          # off the License section at the end of the file.
+          size=$(wc -c < DOCKERHUB.md)
+          echo "DOCKERHUB.md: $size of 25000 bytes"
+          [ "$size" -le 25000 ]
+
   publish:
     name: build and push
     runs-on: ubuntu-latest
@@ -129,3 +138,22 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=publish
           cache-to: type=gha,mode=max,scope=publish
+
+  dockerhub-description:
+    name: Docker Hub description
+    # DOCKERHUB.md is the Docker Hub page: sync it from main. This needs
+    # DOCKERHUB_TOKEN to have the read/write/delete scope.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update the Docker Hub description
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.IMAGE_DOCKERHUB }}
+          readme-filepath: ./DOCKERHUB.md
