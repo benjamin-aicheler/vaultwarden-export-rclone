@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # Base images in the Dockerfile (node and the rclone build stage).
-  # The Bitwarden CLI is pinned inside a `npm install -g` line and therefore not
-  # visible to the npm ecosystem, which needs a package.json.
+  # Base images in the Dockerfile (node, the rclone stage and the bw-cli build stage).
+  # The Bitwarden CLI is built from a pinned source tarball (`BW_CLI_VERSION` plus
+  # its sha256), which no Dependabot ecosystem tracks.
   - package-ecosystem: docker
     directory: "/"
     schedule:

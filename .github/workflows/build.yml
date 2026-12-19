@@ -44,6 +44,11 @@ jobs:
           docker run --rm --entrypoint sh local/vaultwarden-export-rclone:test -c '
             set -e
             bw --version
+            # the CLI must be the GPL-only "oss" build, not the npm "bit" build
+            if grep -q commercial-sdk-internal "$(npm root -g)/@bitwarden/cli/build/bw.js"; then
+              echo "Bitwarden CLI contains the proprietary commercial SDK"; exit 1
+            fi
+            test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt && echo "bw license ok"
             rclone version | head -n 1
             7z i >/dev/null && echo "7z ok"
             sh -n /usr/local/bin/export-and-upload.sh && echo "script syntax ok"
