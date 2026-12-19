@@ -44,6 +44,9 @@ RUN apk add --no-cache 7zip && \
 COPY export-and-upload.sh /usr/local/bin/export-and-upload.sh
 RUN chmod +x /usr/local/bin/export-and-upload.sh
 
+# Apache-2.0 section 4(a): recipients of the image get a copy of the license
+COPY LICENSE /usr/share/licenses/vaultwarden-export-rclone/LICENSE
+
 # Run unprivileged. The Bitwarden CLI keeps its session under $HOME/.config, so
 # the user needs its own writable home; the fixed uid makes bind mounts predictable.
 RUN addgroup -g 10001 app && \
