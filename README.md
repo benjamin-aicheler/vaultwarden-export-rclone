@@ -178,3 +178,20 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not use 
 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, **WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND**, either express or implied. See the License for the specific language governing permissions and limitations under the License.
 
 Use at your own risk: verify that a restore works before you rely on the backups. The full license text is in `LICENSE`.
+
+### Third-Party Licenses
+
+The Apache-2.0 license above covers only the files of this repository. The image also contains third-party programs under their own licenses. `export-and-upload.sh` runs them as separate commands; shipping them side by side in one image is an aggregate and does not change the license of either side.
+
+| Component | License | Source of the shipped version |
+|-----------|---------|-------------------------------|
+| [Bitwarden CLI](https://github.com/bitwarden/clients/tree/main/apps/cli) (`bw`) | GPL-3.0, built from source as the GPL-only `oss` variant. License texts in `/usr/share/licenses/bitwarden-cli/`. Its npm runtime dependencies are under permissive licenses (mostly MIT, ISC, BSD, Apache-2.0). | Tag `cli-v<BW_CLI_VERSION>` of [bitwarden/clients](https://github.com/bitwarden/clients), unmodified, built by the `bw-cli` stage of the `Dockerfile` |
+| [Node.js](https://github.com/nodejs/node) | MIT (with bundled components under other permissive licenses) | Tag `v<version>` (`node -v`) |
+| [npm](https://github.com/npm/cli), bundled with Node.js | Artistic-2.0 | Tag `v<version>` (`npm -v`) |
+| [rclone](https://github.com/rclone/rclone) | MIT | Tag `v<version>` (`rclone version`) |
+| 7-Zip, Alpine package `7zip` | LGPL-2.0-only. The package is built without the RAR codec, so the unRAR restriction does not apply. | [Alpine aports](https://gitlab.alpinelinux.org/alpine/aports), package `7zip` |
+| [Alpine Linux](https://alpinelinux.org/) base system (BusyBox, musl, apk-tools, OpenSSL, libgcc/libstdc++, CA certificates, …) | Per package, mainly GPL-2.0, MIT, Apache-2.0, LGPL-2.1 and MPL-2.0. `apk list -I` inside the container prints the license of every installed package. | [Alpine aports](https://gitlab.alpinelinux.org/alpine/aports), branch `<major.minor>-stable` matching `/etc/alpine-release` |
+
+The versions are pinned in the `Dockerfile` of the matching release of this repository. Apart from the Bitwarden CLI, every component is an unmodified upstream build taken from the official `node` and `rclone/rclone` images or from Alpine's package repository. The complete corresponding source of the GPL and LGPL components is published by their upstream projects at the locations listed above.
+
+Bitwarden is a trademark of Bitwarden, Inc. This project is not affiliated with Bitwarden, Inc. or with the Vaultwarden project.
