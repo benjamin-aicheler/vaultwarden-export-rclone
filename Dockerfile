@@ -31,9 +31,14 @@ COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=rclone /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
 # Install 7zip and the Bitwarden CLI built above (npm fetches its runtime
-# dependencies), and keep the CLI's license texts next to it.
+# dependencies), and keep both license texts. 7-Zip's license requires binary
+# redistributions to carry its license information; Alpine ships it only in
+# 7zip-doc, which is removed again after the copy.
 COPY --from=bw-cli /out/ /tmp/bw-cli/
-RUN apk add --no-cache 7zip && \
+RUN apk add --no-cache 7zip 7zip-doc && \
+    mkdir -p /usr/share/licenses/7zip && \
+    cp /usr/share/doc/7zip/License.txt /usr/share/doc/7zip/copying.txt /usr/share/licenses/7zip/ && \
+    apk del --no-cache 7zip-doc && \
     npm install -g /tmp/bw-cli/bitwarden-cli-*.tgz && \
     mkdir -p /usr/share/licenses/bitwarden-cli && \
     mv /tmp/bw-cli/licenses/* /usr/share/licenses/bitwarden-cli/ && \

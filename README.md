@@ -189,7 +189,7 @@ The Apache-2.0 license above covers only the files of this repository. The image
 | [Node.js](https://github.com/nodejs/node) | MIT (with bundled components under other permissive licenses) | Tag `v<version>` (`node -v`) |
 | [npm](https://github.com/npm/cli), bundled with Node.js | Artistic-2.0 | Tag `v<version>` (`npm -v`) |
 | [rclone](https://github.com/rclone/rclone) | MIT | Tag `v<version>` (`rclone version`) |
-| 7-Zip, Alpine package `7zip` | LGPL-2.0-only. The package is built without the RAR codec, so the unRAR restriction does not apply. | [Alpine aports](https://gitlab.alpinelinux.org/alpine/aports), package `7zip` |
+| 7-Zip, Alpine package `7zip` | LGPL-2.1-or-later, some parts BSD-3-Clause and BSD-2-Clause. License information in `/usr/share/licenses/7zip/`. The package is built without the RAR codec, so the unRAR restriction does not apply. | [Alpine aports](https://gitlab.alpinelinux.org/alpine/aports), package `7zip` |
 | [Alpine Linux](https://alpinelinux.org/) base system (BusyBox, musl, apk-tools, OpenSSL, libgcc/libstdc++, CA certificates, …) | Per package, mainly GPL-2.0, MIT, Apache-2.0, LGPL-2.1 and MPL-2.0. `apk list -I` inside the container prints the license of every installed package. | [Alpine aports](https://gitlab.alpinelinux.org/alpine/aports), branch `<major.minor>-stable` matching `/etc/alpine-release` |
 
 The versions are pinned in the `Dockerfile` of the matching release of this repository. Apart from the Bitwarden CLI, every component is an unmodified upstream build taken from the official `node` and `rclone/rclone` images or from Alpine's package repository. The complete corresponding source of the GPL and LGPL components is published by their upstream projects at the locations listed above.
