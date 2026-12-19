@@ -16,33 +16,109 @@ concurrency:
 env:
   IMAGE_DOCKERHUB: benjaminaicheler/vaultwarden-export-rclone
   IMAGE_GHCR: ghcr.io/${{ github.repository }}
+  # Copies the image between the OCI archive, the local Docker daemon and the
+  # registries without rebuilding it. Not tracked by Dependabot: bump by hand,
+  # keeping the tag and the digest of its multi-arch index together.
+  SKOPEO_IMAGE: quay.io/skopeo/stable:v1.25.1@sha256:467edb06cc8e897bd29d5ea3e8b2bba214b7e78d55c117845b9056c5210b51fd
 
+# The image is built exactly once. Both architectures are smoke-tested from that
+# build, and publish pushes the same archive, so the tags point at the bytes
+# that were tested.
 jobs:
-  smoke:
-    name: smoke test (amd64)
+  build:
+    name: build (amd64, arm64)
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-qemu-action@v4
+
       - uses: docker/setup-buildx-action@v4
 
-      - name: Build image (load locally)
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.IMAGE_DOCKERHUB }}
+            ${{ env.IMAGE_GHCR }}
+
+      - name: Build both platforms into an OCI archive
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/amd64
-          load: true
-          tags: local/vaultwarden-export-rclone:test
-          cache-from: type=gha,scope=smoke
-          cache-to: type=gha,mode=max,scope=smoke
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=oci,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha,scope=build
+          cache-to: type=gha,mode=max,scope=build
+
+      - name: Record the image digest
+        id: digest
+        run: |
+          set -euo pipefail
+          digest=$(tar -xOf "$RUNNER_TEMP/image.tar" index.json | jq -r '.manifests[0].digest')
+          case "$digest" in
+            sha256:*) ;;
+            *) echo "no image index in the archive: $digest"; exit 1 ;;
+          esac
+          echo "image index: $digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 1
+          # the layers are already gzip-compressed
+          compression-level: 0
+
+  smoke:
+    name: smoke test (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    # native runners: the image is executed, not emulated
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Load the ${{ matrix.arch }} image from the archive
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$RUNNER_TEMP:/work" "$SKOPEO_IMAGE" copy --quiet \
+            --override-arch "$ARCH" oci-archive:/work/image.tar \
+            docker-archive:/work/test.tar:local/vaultwarden-export-rclone:test
+          docker load -i "$RUNNER_TEMP/test.tar"
+          loaded=$(docker image inspect --format '{{.Architecture}}' local/vaultwarden-export-rclone:test)
+          [ "$loaded" = "$ARCH" ] || { echo "loaded a $loaded image, expected $ARCH"; exit 1; }
 
       - name: Image contains the expected tooling
         run: |
           set -euo pipefail
           docker run --rm --entrypoint sh local/vaultwarden-export-rclone:test -c '
             set -e
+            uname -m
             bw --version
             # the CLI must be the GPL-only "oss" build, not the npm "bit" build
             if grep -q commercial-sdk-internal "$(npm root -g)/@bitwarden/cli/build/bw.js"; then
@@ -76,6 +152,8 @@ jobs:
           echo "$out" | grep -q "not set" || { echo "expected a 'not set' message"; exit 1; }
 
       - name: DOCKERHUB.md fits the Docker Hub size limit
+        # not architecture-specific: check it once
+        if: matrix.arch == 'amd64'
         run: |
           set -euo pipefail
           # Docker Hub truncates descriptions above 25000 bytes, which would cut
@@ -85,29 +163,27 @@ jobs:
           [ "$size" -le 25000 ]
 
   publish:
-    name: build and push
-    # never push an image the smoke test has not passed
-    needs: smoke
+    name: publish
+    # pull requests are built and tested, never pushed
+    if: github.event_name != 'pull_request'
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-qemu-action@v4
-
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
 
       - name: Log in to Docker Hub
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -129,25 +205,37 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha,format=short,prefix=sha-
 
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          # pull requests are built for amd64 only and never pushed
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=publish
-          cache-to: type=gha,mode=max,scope=publish
+      - name: Push the tested image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # skopeo reads the credentials docker/login-action stored
+          skopeo() {
+            docker run --rm -v "$RUNNER_TEMP:/work:ro" \
+              -v "$HOME/.docker/config.json:/auth.json:ro" -e REGISTRY_AUTH_FILE=/auth.json \
+              "$SKOPEO_IMAGE" "$@"
+          }
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            # --preserve-digests fails instead of re-encoding the image
+            skopeo copy --quiet --all --preserve-digests oci-archive:/work/image.tar "docker://$tag"
+            pushed="sha256:$(skopeo inspect --raw "docker://$tag" | sha256sum | cut -d' ' -f1)"
+            if [ "$pushed" != "$DIGEST" ]; then
+              echo "$tag is $pushed, expected the tested image $DIGEST"
+              exit 1
+            fi
+            echo "$tag -> $DIGEST"
+          done <<< "$TAGS"
 
   dockerhub-description:
     name: Docker Hub description
     # DOCKERHUB.md is the Docker Hub page: sync it from main. This needs
     # DOCKERHUB_TOKEN to have the read/write/delete scope.
-    # Waits for smoke (which checks the DOCKERHUB.md size limit) and publish,
-    # so the description only changes when the image was published.
-    needs: [smoke, publish]
+    # Waits for publish (and through it smoke, which checks the DOCKERHUB.md
+    # size limit), so the description only changes when the image was published.
+    needs: publish
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:

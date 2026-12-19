@@ -19,7 +19,7 @@ backup container: one POSIX `sh` script, one `Dockerfile`, one workflow, two mir
 | `export-and-upload.sh` | The entire job: validate config, `bw` login/unlock/export, optional `.7z`, `rclone` upload, retention. |
 | `Dockerfile` | Pinned base images, non-root user `app` (uid/gid `10001`, `HOME=/home/app`). |
 | `tests/harness.sh`, `tests/shims/` | The smoke-test suite and its `bw`/`7z`/`rclone` stand-ins. |
-| `.github/workflows/build.yml` | PR build + smoke test + harness; publish on `main` (`:dev`) and `v*` (`vX.Y`, `latest`); sync `DOCKERHUB.md` to Docker Hub from `main`. |
+| `.github/workflows/build.yml` | One multi-arch build; smoke test + harness on native amd64 and arm64 runners; publish that tested image on `main` (`:dev`) and `v*` (`vX.Y`, `latest`); sync `DOCKERHUB.md` to Docker Hub from `main`. |
 | `README.md`, `DOCKERHUB.md` | Mirrored documentation — see *Documentation* below. |
 
 ## Behaviour contract
@@ -70,6 +70,10 @@ shellcheck -S style export-and-upload.sh
   proprietary `commercial-sdk-internal`, neither of which may be redistributed. The `bw-oss`
   release binaries are glibc builds and do not run on Alpine. The smoke test fails if
   `commercial-sdk-internal` shows up in the installed CLI.
+- The workflow never rebuilds for publishing: `publish` pushes the OCI archive the smoke jobs tested,
+  with `skopeo copy --preserve-digests`, and fails if a pushed tag's digest differs from the build's.
+  `SKOPEO_IMAGE` in the workflow is pinned by tag and digest and is invisible to Dependabot: bump
+  it by hand, taking the digest of the multi-arch index (`docker buildx imagetools inspect`).
 - rclone is consumed through a **`FROM … AS rclone` stage**, not `COPY --from=rclone/rclone:tag`:
   Dependabot only tracks `FROM` lines. Do not "simplify" it back.
 - Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped. The CLI pin
