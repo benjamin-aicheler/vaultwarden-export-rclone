@@ -49,6 +49,7 @@ jobs:
               echo "Bitwarden CLI contains the proprietary commercial SDK"; exit 1
             fi
             test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt && echo "bw license ok"
+            grep -q "Apache License" /usr/share/licenses/vaultwarden-export-rclone/LICENSE && echo "project license ok"
             rclone version | head -n 1
             7z i >/dev/null && echo "7z ok"
             sh -n /usr/local/bin/export-and-upload.sh && echo "script syntax ok"
