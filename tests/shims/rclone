@@ -6,7 +6,8 @@
 # rclone is installed it falls back to a local `cp`/no-op.
 #
 # Switches:
-#   FAIL_COPY=1    `rclone copy` fails (no file lands in the destination)
+#   FAIL_COPY=1    `rclone copy` fails with exit 5, rclone's "temporary error"
+#                  (no file lands in the destination)
 #   FAIL_DELETE=1  `rclone delete` fails (a remote without delete support)
 LOG="${LOG:-/dev/null}"
 echo "rclone $*" >> "$LOG"
@@ -17,7 +18,7 @@ if [ "$1" = "delete" ] && [ -n "${FAIL_DELETE:-}" ]; then
 fi
 if [ "$1" = "copy" ] && [ -n "${FAIL_COPY:-}" ]; then
     echo "rclone: connection reset" >&2
-    exit 1
+    exit 5
 fi
 
 shim_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)

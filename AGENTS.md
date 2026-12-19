@@ -28,8 +28,10 @@ These properties are what the tests encode. Do not weaken them to make something
 
 - **Exit `0`** means the backup is in the destination. A failing retention/cleanup step prints a
   warning and still exits `0` — it must not turn a good backup into a failed run.
-- **Exit `1`** means no backup was uploaded (config validation, login, unlock, export, validation
-  or upload failed).
+- **Any other exit code** means no backup was uploaded. The script's own checks exit `1`; a failing
+  `bw`, `7z` or `rclone` command stops the run through `set -e` with that command's own exit code.
+  That pass-through is deliberate (rclone's codes tell a temporary from a fatal error): do not
+  normalize it to `1`. The one exception to "no backup" is a container killed (`137`) after the upload.
 - **Retention must never delete the file written by the current run**, regardless of what
   modification time the remote reports. Both `.json` and `.7z` backups are rotated in one pass.
 - The exported JSON is **parsed** (`node`) before upload and must contain an `items` array; an
@@ -51,7 +53,7 @@ These properties are what the tests encode. Do not weaken them to make something
 ## Before opening a PR
 
 ```bash
-sh tests/harness.sh          # 43 assertions, needs node; retention cases skip without rclone
+sh tests/harness.sh          # 50 assertions, needs node; retention cases skip without rclone
 sh -n export-and-upload.sh
 shellcheck -S style export-and-upload.sh
 ```

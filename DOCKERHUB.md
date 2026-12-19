@@ -58,7 +58,7 @@ The container is designed to run once, execute the export and upload, and then e
 4. Uploads the file with `rclone copy`.
 5. Deletes backups older than `CLEANUP_MIN_AGE` — both formats, never the file written by this run.
 
-**Exit codes:** `0` means the backup is in the destination; a failed retention step only prints a warning, and a destination that cannot delete does not turn a good backup into a failed run. `1` means no backup was uploaded (validation, login, unlock, export or upload failed).
+**Exit codes:** `0` means the backup is in the destination; a failed retention step only prints a warning, and a destination that cannot delete does not turn a good backup into a failed run. Any other code means the run failed and no backup was uploaded. The script's own checks (configuration, unlock, export validation, archive verification) exit with `1`; when `bw`, `7z` or `rclone` itself fails, the run stops with that tool's exit code (for example `5`, rclone's code for a temporary error). A killed container exits with `137` (see *Security Considerations*); if it was killed during the retention step, the backup had already been uploaded.
 
 ### 1. Example: Docker Compose with SMB (Samba/Windows Share)
 
