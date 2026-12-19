@@ -4,7 +4,7 @@
 # FROM line (Dependabot tracks those reliably, not `COPY --from=image:tag`).
 FROM rclone/rclone:1.76.1 AS rclone
 
-# Bitwarden CLI, built from source as the GPL-3.0-only "oss" variant.
+# Bitwarden CLI, built from source as the GPL-3.0 "oss" variant.
 # The @bitwarden/cli package on npm (and the npm-build release asset) is the
 # "bit" variant: it bundles modules under the Bitwarden License and the
 # proprietary commercial SDK, neither of which may be redistributed in an image.
