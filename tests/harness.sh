@@ -99,6 +99,14 @@ expect_in_output() { # <name> <needle>
     esac
 }
 
+# the shims append every call to the run's log file ($logfile, set by run)
+expect_logged() { # <name> <call prefix>
+    if grep -q "^$2" "$logfile"; then ok "$1: called $2"; else bad "$1" "$2 was not called"; fi
+}
+expect_not_logged() { # <name> <call prefix>
+    if grep -q "^$2" "$logfile"; then bad "$1" "$2 must not be called"; else ok "$1: no $2"; fi
+}
+
 seed_old_backups() { # <dir> -- two 60-day-old backups plus a file we must not touch
     mkdir -p "$1"
     printf '{"items":[]}' > "$1/vault-export-2026-08-01_030000.json"
@@ -201,6 +209,21 @@ run "failed cleanup" "$d" FAIL_DELETE=1
 expect_rc "failed cleanup" 0
 expect_in_output "failed cleanup" "retention cleanup failed"
 expect_files "failed cleanup" "$d" 1
+
+# 12a — a failed upload passes rclone's exit code through and skips retention
+d="$WORK/dest-12a"; rm -rf "$d"
+run "failed upload" "$d" FAIL_COPY=1
+expect_rc "failed upload" 5
+expect_files "failed upload" "$d" 0
+expect_logged "failed upload" "bw logout"
+expect_not_logged "failed upload" "rclone delete"
+
+# 12b — a failed archive passes 7z's exit code through and uploads nothing
+d="$WORK/dest-12b"; rm -rf "$d"
+run "archive creation failure" "$d" ARCHIVE_PASSWORD=archivepw FAIL_7Z=1
+expect_rc "archive creation failure" 2
+expect_files "archive creation failure" "$d" 0
+expect_not_logged "archive creation failure" "rclone copy"
 
 # 13 — retention removes both formats, keeps the fresh backup and unrelated files
 if [ "$have_real_rclone" -eq 1 ]; then
