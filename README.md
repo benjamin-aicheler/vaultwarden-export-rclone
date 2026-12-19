@@ -148,7 +148,7 @@ Save your variables in a `.env` file (`/opt/vaultwarden-backup/.env`) and run:
 
 ## AI Disclosure
 
-This project was refactored and documented in partnership with **Ikaros**, an agentic coding assistant running on Hermes Agent by Nous Research. All architectural choices, code styles and features (such as the retention filter chain, the export validation and the non-root image) were developed with AI pair programming and reviewed before every merge.
+This project was refactored and documented in partnership with **Ikaros**, an agentic coding assistant running on Hermes Agent by Nous Research. All architectural choices, code styles and features (such as the retention filter chain, the export validation and the non-root image) were developed with AI pair programming and reviewed before every merge. Later changes, such as building the Bitwarden CLI from source, were also made with **Claude Code** by Anthropic.
 
 ## Development
 
@@ -163,7 +163,7 @@ The repository is small on purpose: one POSIX `sh` script, one `Dockerfile`, one
 
   It needs `node` (the export is validated with it) and uses a real `rclone` when one is installed; without rclone the two retention cases report `skip`. The script's `/tmp` export files must be cleaned up after every case, which the harness asserts.
 - `.github/workflows/build.yml` — on every pull request: amd64 build, image smoke test (tooling, entrypoint) and the harness **inside the built image**. On `main` and on `v*` tags: multi-arch build pushed to Docker Hub and GHCR (`main` → `dev`, tag → `v<X.Y>`, `latest`).
-- Base images and the Bitwarden CLI are pinned (`node:26.15-alpine`, `rclone/rclone:1.76.1` as a build stage so Dependabot sees it, `@bitwarden/cli@2026.11.1`). Dependabot opens weekly PRs for the base images and for the actions used in the workflow; the CLI pin is a manual bump because there is no `package.json`.
+- Base images and the Bitwarden CLI are pinned (`node:26.15-alpine`, `rclone/rclone:1.76.1` as a build stage so Dependabot sees it, and the Bitwarden CLI source tarball `cli-v2026.11.1` with its sha256). The CLI is built from source as the GPL-only `oss` variant, because the `@bitwarden/cli` package on npm bundles Bitwarden-licensed and proprietary modules that may not be redistributed. Dependabot opens weekly PRs for the base images and for the actions used in the workflow; the CLI pin is a manual bump (`BW_CLI_VERSION` and its checksum in the `Dockerfile`).
 - `README.md` and `DOCKERHUB.md` share their intro, features, env table, "What a run does", image tags and security sections — change both, and keep the shared sections identical.
 - Commits and documentation are English. `AGENTS.md` holds the rules for automated contributors.
 

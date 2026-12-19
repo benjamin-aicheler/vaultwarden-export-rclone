@@ -62,13 +62,20 @@ shellcheck -S style export-and-upload.sh
 
 ## Dependencies
 
-- Pins live in `Dockerfile`: `node:26.15-alpine`, `rclone/rclone:1.76.1` and
-  `@bitwarden/cli@2026.11.1`.
+- Pins live in `Dockerfile`: `node:26.15-alpine`, `rclone/rclone:1.76.1` and the Bitwarden CLI
+  source tarball `BW_CLI_VERSION=2026.11.1` with its `--checksum=sha256:…`.
+- The Bitwarden CLI is **built from source as the GPL-only `oss` variant** in the `bw-cli` stage.
+  Never go back to `npm install -g @bitwarden/cli`: the npm package (and the `npm-build`/`bw-bit`
+  release assets) is the `bit` variant, which bundles Bitwarden-licensed modules and the
+  proprietary `commercial-sdk-internal`, neither of which may be redistributed. The `bw-oss`
+  release binaries are glibc builds and do not run on Alpine. The smoke test fails if
+  `commercial-sdk-internal` shows up in the installed CLI.
 - rclone is consumed through a **`FROM … AS rclone` stage**, not `COPY --from=rclone/rclone:tag`:
   Dependabot only tracks `FROM` lines. Do not "simplify" it back.
 - Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped. The CLI pin
-  sits inside a `npm install -g` line and is invisible to it — bump it by hand, and verify the
-  flags the script uses against the new binary (`config server`, `login --apikey`,
+  is invisible to it — bump it by hand: set `BW_CLI_VERSION`, replace the checksum with
+  `curl -fsSL https://github.com/bitwarden/clients/archive/refs/tags/cli-v<version>.tar.gz | sha256sum`,
+  and verify the flags the script uses against the new build (`config server`, `login --apikey`,
   `unlock --passwordenv … --raw`, `export --output … --format json --session …`, `logout`).
 
 ## Documentation

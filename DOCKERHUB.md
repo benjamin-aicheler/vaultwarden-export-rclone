@@ -374,7 +374,7 @@ See Compose Example for including self-signed Certificates.
 
 ## AI Disclosure
 
-This project was refactored and documented in partnership with **Ikaros**, an agentic coding assistant running on Hermes Agent by Nous Research. All architectural choices, code styles and features (such as the retention filter chain, the export validation and the non-root image) were developed with AI pair programming and reviewed before every merge.
+This project was refactored and documented in partnership with **Ikaros**, an agentic coding assistant running on Hermes Agent by Nous Research. All architectural choices, code styles and features (such as the retention filter chain, the export validation and the non-root image) were developed with AI pair programming and reviewed before every merge. Later changes, such as building the Bitwarden CLI from source, were also made with **Claude Code** by Anthropic.
 
 ## License
 

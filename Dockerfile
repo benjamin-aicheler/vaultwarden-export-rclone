@@ -1,6 +1,28 @@
+# syntax=docker/dockerfile:1
+
 # Pinned base images: the rclone stage exists so the image reference is a real
 # FROM line (Dependabot tracks those reliably, not `COPY --from=image:tag`).
 FROM rclone/rclone:1.76.1 AS rclone
+
+# Bitwarden CLI, built from source as the GPL-3.0-only "oss" variant.
+# The @bitwarden/cli package on npm (and the npm-build release asset) is the
+# "bit" variant: it bundles modules under the Bitwarden License and the
+# proprietary commercial SDK, neither of which may be redistributed in an image.
+# The build output is plain JavaScript and wasm, so it runs once on the build
+# host and is shared by every target platform.
+FROM --platform=$BUILDPLATFORM node:26.15-alpine AS bw-cli
+ARG BW_CLI_VERSION=2026.11.1
+# The checksum belongs to BW_CLI_VERSION: bump both together.
+ADD --checksum=sha256:97e6481ad1dafdf8e732fabea4c880e02417726a9c60b805aca87bfddbf4a2f1 \
+    https://github.com/bitwarden/clients/archive/refs/tags/cli-v${BW_CLI_VERSION}.tar.gz /tmp/clients.tar.gz
+WORKDIR /src
+RUN tar -xzf /tmp/clients.tar.gz --strip-components=1 && \
+    npm ci --ignore-scripts --no-audit --no-fund && \
+    cd apps/cli && \
+    npm run build:oss:prod && \
+    mkdir -p /out/licenses && \
+    npm pack --pack-destination /out && \
+    cp /src/LICENSE.txt /src/LICENSE_GPL.txt /out/licenses/
 
 FROM node:26.15-alpine
 
@@ -8,9 +30,14 @@ FROM node:26.15-alpine
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=rclone /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-# Install Bitwarden CLI and 7zip
+# Install 7zip and the Bitwarden CLI built above (npm fetches its runtime
+# dependencies), and keep the CLI's license texts next to it.
+COPY --from=bw-cli /out/ /tmp/bw-cli/
 RUN apk add --no-cache 7zip && \
-    npm install -g @bitwarden/cli@2026.11.1 && \
+    npm install -g /tmp/bw-cli/bitwarden-cli-*.tgz && \
+    mkdir -p /usr/share/licenses/bitwarden-cli && \
+    mv /tmp/bw-cli/licenses/* /usr/share/licenses/bitwarden-cli/ && \
+    rm -rf /tmp/bw-cli && \
     npm cache clean --force
 
 # Setup execution script
