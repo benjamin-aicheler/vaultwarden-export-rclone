@@ -146,6 +146,7 @@ run "unlock failure" "$d" FAIL_UNLOCK=1
 expect_rc "unlock failure" 1
 expect_in_output "unlock failure" "Unlock failed"
 expect_files "unlock failure" "$d" 0
+expect_logged "unlock failure" "bw logout"
 
 # 4 — export fails
 d="$WORK/dest-04"; rm -rf "$d"
@@ -158,6 +159,7 @@ d="$WORK/dest-05"; rm -rf "$d"
 run "login failure" "$d" FAIL_LOGIN=1
 expect_rc "login failure" 1
 expect_files "login failure" "$d" 0
+expect_logged "login failure" "bw logout"
 
 # 6 — export exits 0 but writes nothing
 d="$WORK/dest-06"; rm -rf "$d"
