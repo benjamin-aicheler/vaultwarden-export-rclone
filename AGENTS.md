@@ -117,7 +117,7 @@ shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
 - Every documented command must actually run: extract the ```bash blocks, `sh -n` them, and execute
   the `docker run` blocks against a stub `docker` that prints its argv. A `#` comment inside a
   backslash continuation silently truncates the command.
-- Action bumps arrive as Dependabot PRs that rewrite the `@vN` tag. Read the action's release notes before merging a major bump, and check that the workflow still parses (`actionlint`).
+- Actions are pinned to a full commit SHA with the release as a trailing comment (`uses: owner/action@<sha> # vX.Y.Z`), because a tag can be moved and the jobs hand `DOCKERHUB_TOKEN` to these actions. A new action gets the same form: resolve the release tag with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Bumps arrive as Dependabot PRs that update the SHA and the comment together. Read the action's release notes before merging a major bump, and check that the workflow still parses (`actionlint`).
 - The AI disclosure is the note under the intro: "This project is developed with AI coding agents." It
   is a GitHub `> [!NOTE]` alert in README and a `> **Note:**` blockquote in DOCKERHUB, because Docker
   Hub does not render alerts. It names no assistant, so it stays true whichever agent works on the

@@ -16,8 +16,9 @@ updates:
           - "*"
 
   # Third-party actions used in .github/workflows/build.yml.
-  # Dependabot rewrites the `@vN` tag, so a new major release arrives as a PR
-  # that is built and smoke-tested before it is merged.
+  # The actions are pinned to a commit SHA with the release as a trailing
+  # comment (`@<sha> # vX.Y.Z`); Dependabot updates both, so every new release
+  # arrives as a PR that is built and smoke-tested before it is merged.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
