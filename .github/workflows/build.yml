@@ -37,6 +37,8 @@ jobs:
           tags: local/vaultwarden-export-rclone:test
           cache-from: type=gha,scope=smoke
           cache-to: type=gha,mode=max,scope=smoke
+          # rebuild the final stage every time so `apk upgrade` gets current fixes
+          no-cache-filters: runtime
 
       - name: Image contains the expected tooling
         run: |
@@ -56,6 +58,17 @@ jobs:
             7z i >/dev/null && echo "7z ok"
             sh -n /usr/local/bin/export-and-upload.sh && echo "script syntax ok"
           '
+
+      - name: No pending Alpine updates in the image
+        run: |
+          set -euo pipefail
+          # the final stage runs `apk upgrade` without the build cache: nothing may be left
+          pending=$(docker run --rm --user root --entrypoint sh local/vaultwarden-export-rclone:test \
+            -c 'apk update -q >/dev/null && apk list -u 2>/dev/null')
+          if [ -n "$pending" ]; then
+            echo "::error::the image has pending Alpine updates:"; echo "$pending"; exit 1
+          fi
+          echo "no pending Alpine updates"
 
       - name: Run the test harness inside the image
         run: |
@@ -141,6 +154,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=publish
           cache-to: type=gha,mode=max,scope=publish
+          # rebuild the final stage every time so `apk upgrade` gets current fixes
+          no-cache-filters: runtime
 
   dockerhub-description:
     name: Docker Hub description

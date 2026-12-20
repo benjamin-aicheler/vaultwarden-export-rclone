@@ -73,6 +73,10 @@ shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
   proprietary `commercial-sdk-internal`, neither of which may be redistributed. The `bw-oss`
   release binaries are glibc builds and do not run on Alpine. The smoke test fails if
   `commercial-sdk-internal` shows up in the installed CLI.
+- The final stage (`runtime`) runs `apk upgrade`, and the workflow builds it with
+  `no-cache-filters: runtime`, so every build picks up Alpine security fixes that the `node` base
+  image does not carry yet. Keep both: without the filter the cached layer keeps the old packages.
+  The smoke test fails if the image still has pending Alpine updates.
 - rclone is consumed through a **`FROM … AS rclone` stage**, not `COPY --from=rclone/rclone:tag`:
   Dependabot only tracks `FROM` lines. Do not "simplify" it back.
 - Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped. The CLI pin

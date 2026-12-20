@@ -24,18 +24,23 @@ RUN tar -xzf /tmp/clients.tar.gz --strip-components=1 && \
     npm pack --pack-destination /out && \
     cp /src/LICENSE.txt /src/LICENSE_GPL.txt /out/licenses/
 
-FROM node:26.15-alpine
+# The workflow builds this stage without the build cache (no-cache-filters), so
+# the `apk upgrade` below runs on every build and not only when the node base
+# image itself is rebuilt.
+FROM node:26.15-alpine AS runtime
 
 # Copy the pre-compiled rclone binary and the CA bundle from the rclone image
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=rclone /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-# Install 7zip and the Bitwarden CLI built above (npm fetches its runtime
+# Apply the Alpine security updates the base image does not have yet, install
+# 7zip and the Bitwarden CLI built above (npm fetches its runtime
 # dependencies), and keep both license texts. 7-Zip's license requires binary
 # redistributions to carry its license information; Alpine ships it only in
 # 7zip-doc, which is removed again after the copy.
 COPY --from=bw-cli /out/ /tmp/bw-cli/
-RUN apk add --no-cache 7zip 7zip-doc && \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache 7zip 7zip-doc && \
     mkdir -p /usr/share/licenses/7zip && \
     cp /usr/share/doc/7zip/License.txt /usr/share/doc/7zip/copying.txt /usr/share/licenses/7zip/ && \
     apk del --no-cache 7zip-doc && \
