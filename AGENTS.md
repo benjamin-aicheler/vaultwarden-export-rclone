@@ -65,8 +65,10 @@ shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
 
 ## Dependencies
 
-- Pins live in `Dockerfile`: `node:26.15-alpine`, `rclone/rclone:1.76.1` and the Bitwarden CLI
-  source tarball `BW_CLI_VERSION=2026.11.1` with its `--checksum=sha256:…`.
+- Pins live **only** in `Dockerfile`: the `node` and `rclone/rclone` base images and the Bitwarden
+  CLI source tarball (`BW_CLI_VERSION` with its `--checksum=sha256:…`). Do not repeat the version
+  numbers in docs or comments: Dependabot rewrites only the `FROM` lines, and a copy elsewhere
+  goes stale with its next PR. A Dependabot PR is complete when CI is green.
 - The Bitwarden CLI is **built from source as the GPL-only `oss` variant** in the `bw-cli` stage.
   Never go back to `npm install -g @bitwarden/cli`: the npm package (and the `npm-build`/`bw-bit`
   release assets) is the `bit` variant, which bundles Bitwarden-licensed modules and the
@@ -86,7 +88,9 @@ shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
   `unlock --passwordenv … --raw`, `export --output … --format json --session …`, `logout`).
 - **Third-party notices:** when a change adds, removes or replaces a shipped component — a `FROM`
   line, an `apk add` package, a new runtime dependency of the Bitwarden CLI, or a base-image bump
-  that changes `apk list -I` — update `THIRD-PARTY-NOTICES.md` in the same PR. Take copyright
+  that changes `apk list -I` — update `THIRD-PARTY-NOTICES.md` in the same PR. The smoke test
+  fails when an installed Alpine package's origin (the `{…}` in `apk list -I`) is not named in the
+  file, which is how a base-image bump that brings in a new package shows up. Take copyright
   lines and license texts from the upstream source at the shipped version, never from memory. MIT,
   BSD and ISC need the copyright notice, GPL-2.0, MPL-2.0 and Apache-2.0 the license text. Keep
   the file name: `.dockerignore` excludes every other `*.md`, and the smoke test checks the file

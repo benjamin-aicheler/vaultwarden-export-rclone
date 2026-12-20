@@ -52,7 +52,16 @@ jobs:
             fi
             test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt && echo "bw license ok"
             grep -q "Apache License" /usr/share/licenses/vaultwarden-export-rclone/LICENSE && echo "project license ok"
-            grep -q "^# Third-Party Notices" /usr/share/licenses/vaultwarden-export-rclone/THIRD-PARTY-NOTICES.md && echo "third-party notices ok"
+            notices=/usr/share/licenses/vaultwarden-export-rclone/THIRD-PARTY-NOTICES.md
+            grep -q "^# Third-Party Notices" "$notices" && echo "third-party notices ok"
+            # every installed Alpine package (by origin) must be named in the notices,
+            # so a base-image bump that adds one fails here instead of going unnoticed
+            missing=""
+            for origin in $(apk list -I 2>/dev/null | sed -E "s/.*[{]([^}]*)[}].*/\1/" | sort -u); do
+              grep -qiwF "$origin" "$notices" || missing="$missing $origin"
+            done
+            if [ -n "$missing" ]; then echo "not named in THIRD-PARTY-NOTICES.md:$missing"; exit 1; fi
+            echo "notices name every Alpine package"
             grep -q "GNU LGPL" /usr/share/licenses/7zip/License.txt && echo "7-Zip license ok"
             rclone version | head -n 1
             7z i >/dev/null && echo "7z ok"
