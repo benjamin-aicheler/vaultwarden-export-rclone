@@ -54,7 +54,7 @@ These properties are what the tests encode. Do not weaken them to make something
 ## Before opening a PR
 
 ```bash
-sh tests/harness.sh          # 50 assertions, needs node; retention cases skip without rclone
+sh tests/harness.sh          # 52 assertions, needs node; retention cases skip without rclone
 sh -n export-and-upload.sh
 shellcheck -S style export-and-upload.sh
 ```

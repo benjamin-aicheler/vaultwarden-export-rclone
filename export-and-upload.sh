@@ -2,7 +2,8 @@
 set -e
 
 # The files created here contain the vault in plaintext (until archived): keep
-# them readable for root only instead of relying on the container being empty.
+# them readable only by the user running the script instead of relying on the
+# container being empty.
 umask 077
 
 # Configuration
@@ -33,6 +34,28 @@ if ! printf '%s' "$CLEANUP_MIN_AGE" | grep -Eq '^[0-9]+[smhdwMy]$'; then
     exit 1
 fi
 
+# Setup Export
+TIMESTAMP=$(date +%Y-%m-%d_%H%M%S)
+JSON_FILENAME="/tmp/vault-export-${TIMESTAMP}.json"
+ARCHIVE_FILENAME="/tmp/vault-export-${TIMESTAMP}.7z"
+
+# Determine final upload filename based on ARCHIVE_PASSWORD
+if [ -n "$ARCHIVE_PASSWORD" ]; then
+    UPLOAD_FILENAME="$ARCHIVE_FILENAME"
+else
+    UPLOAD_FILENAME="$JSON_FILENAME"
+fi
+
+# Register the cleanup trap before logging in: a failed unlock (wrong
+# BW_PASSWORD) or login must not leave the CLI's login state behind.
+cleanup() {
+    echo "Cleaning up local files and session..."
+    rm -f "$JSON_FILENAME"
+    rm -f "$ARCHIVE_FILENAME"
+    bw logout || true
+}
+trap cleanup EXIT
+
 # Authentication
 bw config server "$BW_HOST"
 echo "Logging in to $BW_HOST..."
@@ -46,27 +69,6 @@ if [ -z "$BW_SESSION" ]; then
     echo "Error: Unlock failed. Check BW_PASSWORD."
     exit 1
 fi
-
-# Setup Export
-TIMESTAMP=$(date +%Y-%m-%d_%H%M%S)
-JSON_FILENAME="/tmp/vault-export-${TIMESTAMP}.json"
-ARCHIVE_FILENAME="/tmp/vault-export-${TIMESTAMP}.7z"
-
-# Determine final upload filename based on ARCHIVE_PASSWORD
-if [ -n "$ARCHIVE_PASSWORD" ]; then
-    UPLOAD_FILENAME="$ARCHIVE_FILENAME"
-else
-    UPLOAD_FILENAME="$JSON_FILENAME"
-fi
-
-# Register cleanup trap (runs on exit/error)
-cleanup() {
-    echo "Cleaning up local files and session..."
-    rm -f "$JSON_FILENAME"
-    rm -f "$ARCHIVE_FILENAME"
-    bw logout || true
-}
-trap cleanup EXIT
 
 # Perform Export
 echo "Exporting vault to $JSON_FILENAME..."
