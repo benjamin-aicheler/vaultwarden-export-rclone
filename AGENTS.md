@@ -92,13 +92,16 @@ shellcheck -S style export-and-upload.sh
 
 - `README.md` and `DOCKERHUB.md` mirror these sections: intro, *Features*, *Requirements*,
   *Image tags*, *Environment Variables*, *What a run does*, *Security Considerations*,
-  *AI Disclosure*, *License*. Patch **both**, and prove the shared sections identical:
+  *License*. Patch **both**, and prove the shared sections identical:
   `diff <(sed -n '/^## Features/,/^## /p' README.md) <(sed -n '/^## Features/,/^## /p' DOCKERHUB.md)`
 - Every documented command must actually run: extract the ```bash blocks, `sh -n` them, and execute
   the `docker run` blocks against a stub `docker` that prints its argv. A `#` comment inside a
   backslash continuation silently truncates the command.
 - Action bumps arrive as Dependabot PRs that rewrite the `@vN` tag. Read the action's release notes before merging a major bump, and check that the workflow still parses (`actionlint`).
-- The *AI Disclosure* must stay true: name the assistant you actually use, and update the section in the same PR if the wording stops matching reality.
+- The AI disclosure is the note under the intro: "This project is developed with AI coding agents." It
+  is a GitHub `> [!NOTE]` alert in README and a `> **Note:**` blockquote in DOCKERHUB, because Docker
+  Hub does not render alerts; that is the only intentional difference in the intro. It names no
+  assistant, so it stays true whichever agent works on the project. Keep it in both files.
 - The `dockerhub-description` job copies `DOCKERHUB.md` into the Docker Hub description on every push to `main`
   (or a manual run on `main`). Docker Hub truncates above 25000 bytes, and the License section is at the end
   of the file, so the smoke job fails when `DOCKERHUB.md` grows past that.
