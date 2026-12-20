@@ -11,9 +11,9 @@ FROM rclone/rclone:1.76.1 AS rclone
 # The build output is plain JavaScript and wasm, so it runs once on the build
 # host and is shared by every target platform.
 FROM --platform=$BUILDPLATFORM node:26.15-alpine AS bw-cli
-ARG BW_CLI_VERSION=2026.11.1
+ARG BW_CLI_VERSION=2026.11.2
 # The checksum belongs to BW_CLI_VERSION: bump both together.
-ADD --checksum=sha256:97e6481ad1dafdf8e732fabea4c880e02417726a9c60b805aca87bfddbf4a2f1 \
+ADD --checksum=sha256:2c45e1a680799c227ee742c833670c3dbaa1dc637cd3d928d56447d67fdcba78 \
     https://github.com/bitwarden/clients/archive/refs/tags/cli-v${BW_CLI_VERSION}.tar.gz /tmp/clients.tar.gz
 WORKDIR /src
 RUN tar -xzf /tmp/clients.tar.gz --strip-components=1 && \
