@@ -2,12 +2,14 @@
 
 This Dockerized tool exports your Vaultwarden (Bitwarden) vault as JSON, optionally packs it into a password-protected `.7z` archive, checks the result and uploads it to any storage backend supported by [rclone](https://rclone.org/).
 
+- **Source code, issues and full documentation:** [github.com/benjamin-aicheler/vaultwarden-export-rclone](https://github.com/benjamin-aicheler/vaultwarden-export-rclone)
+
 > **Note:** This project is developed with AI coding agents.
 
 ## Features
 
-- **Automated Export**: Uses the official `@bitwarden/cli` to securely log in, unlock, and export your vault.
-- **Universal Storage**: Uses `rclone` under the hood, supporting 40+ cloud storage products (S3, WebDAV, SMB, Google Drive, OneDrive, Nextcloud, etc.).
+- **Automated Export**: Uses the official Bitwarden CLI (`bw`), built from source, to securely log in, unlock, and export your vault.
+- **Universal Storage**: Uses `rclone` under the hood, supporting 70+ cloud storage products (S3, WebDAV, SMB, Google Drive, OneDrive, Nextcloud, etc.).
 - **Checked Before Upload**: The exported JSON is parsed and, in archive mode, the `.7z` is verified with `7z t` before anything leaves the container — a broken export never replaces a working backup.
 - **Automatic Cleanup**: Rotates `.json` **and** `.7z` backups older than `CLEANUP_MIN_AGE`; the backup written by the current run is always kept.
 - **Lightweight**: Built on Alpine Linux.
@@ -16,7 +18,7 @@ This Dockerized tool exports your Vaultwarden (Bitwarden) vault as JSON, optiona
 
 You will need the following information from your Vaultwarden / Bitwarden to complete the setup:
 1. Vaultwarden URL (`BW_HOST`)
-2. Bitwarden API Key (Client ID `BW_CLIENTID` & Client Secret `BW_CLIENTSECRET`) - found in Account Settings -> Security -> Keys.
+2. Bitwarden API Key (Client ID `BW_CLIENTID` & Client Secret `BW_CLIENTSECRET`) - found in the web vault under Settings → Security → Keys → View API key.
 3. Master Password (`BW_PASSWORD`)
 
 ### Image tags
@@ -27,7 +29,7 @@ Images are published to Docker Hub (`benjaminaicheler/vaultwarden-export-rclone`
 |-----|---------|
 | `latest` | Last release, same image as the highest `v<X.Y>`. Only moved by a `v*` tag, so it never jumps between releases by itself. |
 | `dev` | Current `main` on every push. Built and smoke-tested, but not a release. |
-| `v<X.Y>` | One release, e.g. `v2.8`. The image tag is the git tag, published verbatim. |
+| `v<X.Y>` | One release, e.g. `v2.11`. The image tag is the git tag, published verbatim. |
 | `sha-<short>` | One specific commit, for pinning a deployment. |
 
 Use `latest` for scheduled backups and pin `sha-…` if you need the exact build to be reproducible.
@@ -46,7 +48,7 @@ Use `latest` for scheduled backups and pin `sha-…` if you need the exact build
 | `ARCHIVE_PASSWORD`| If set, the exported JSON will be compressed and encrypted into a `.7z` archive using this password and AES-256 encryption. | | No |
 | `SMB_PATH` | *Deprecated.* Use `RCLONE_DEST` instead. | | No |
 
-*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount an `rclone.conf` file.*
+*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount an `rclone.conf` file at `/home/app/.config/rclone/rclone.conf`. The container runs as uid `10001`, so the file must be readable by it; backends that use OAuth (e.g. Google Drive, OneDrive) write refreshed tokens back to the file, so mount it writable for those.*
 
 ## Usage Guide
 
@@ -68,8 +70,9 @@ The container is designed to run once, execute the export and upload, and then e
 services:
   vaultwarden-backup:
     image: benjaminaicheler/vaultwarden-export-rclone:latest
-    # Mount your custom CA certificate so the container trusts your 
+    # Mount your custom CA certificate so the container trusts your
     # self-hosted Vaultwarden instance (fixes "self signed certificate" errors).
+    # The file must be readable by uid 10001, the user the container runs as.
     #volumes:
     #  - ./ca.crt:/etc/ssl/custom-ca/ca.crt:ro
     environment:
@@ -80,11 +83,11 @@ services:
       - BW_PASSWORD=YourMasterPassword123
       # Point Node.js to the mounted CA certificate
       #- NODE_EXTRA_CA_CERTS=/etc/ssl/custom-ca/ca.crt
-      
+
       # --- Backup Settings ---
       - CLEANUP_MIN_AGE=30d
       - RCLONE_DEST=mysmb:vaultwarden
-      
+
       # --- Rclone SMB Configuration ---
       - RCLONE_CONFIG_MYSMB_TYPE=smb
       - RCLONE_CONFIG_MYSMB_HOST=192.168.1.10
@@ -114,27 +117,6 @@ docker run --rm \
    benjaminaicheler/vaultwarden-export-rclone:latest
 ```
 
-### Encryption and Archiving
-
-If you wish to securely compress and password-protect your Vaultwarden export before uploading it, you can provide the `ARCHIVE_PASSWORD` environment variable.
-
-```bash
-# add the BW_* and RCLONE_CONFIG_* variables of your setup as well
-docker run --rm \
-   -e ARCHIVE_PASSWORD="your-strong-archive-password" \
-   benjaminaicheler/vaultwarden-export-rclone:latest
-```
-
-When this variable is provided, the script uses `7zip` to create an AES-256 encrypted `.7z` archive containing the vault export instead of uploading plain `.json` files.
-
-**Restoring from an encrypted archive:**
-You can use standard unarchiving tools like `7z` to extract the JSON locally:
-```bash
-7z x -p"your-strong-archive-password" vault-export-YYYY-MM-DD_HHMMSS.7z
-```
-
-*Note: Bitwarden's JSON export contains your items, folders and collections, but **not** file attachments. Back those up separately if you rely on them.*
-
 ### 1.1 Example: Kubernetes with SMB (Samba/Windows Share)
 
 I'm assuming you created the used secrets (`vaultwarden-export-creds` and `smb-export-creds`).
@@ -152,25 +134,25 @@ spec:
       template:
         spec:
           restartPolicy: OnFailure
-          
+
           #volumes:
           #  - name: ssl-certs
           #    secret:
-          #      secretName: certificate-secret 
-          
+          #      secretName: certificate-secret
+
           containers:
             - name: vault-exporter
               image: benjaminaicheler/vaultwarden-export-rclone:latest
-              
+
               #volumeMounts:
               #  - name: ssl-certs
               #    readOnly: true
               #    mountPath: /etc/ssl/k3s-certs
-              
+
               env:
                 #- name: NODE_EXTRA_CA_CERTS
                 #  value: /etc/ssl/k3s-certs/ca.crt
-                
+
                 # --- Bitwarden Credentials ---
                 - name: BW_HOST
                   valueFrom:
@@ -192,13 +174,13 @@ spec:
                     secretKeyRef:
                       name: vaultwarden-export-creds
                       key: BW_CLIENTSECRET
-                
+
                 # --- Backup Settings ---
                 - name: CLEANUP_MIN_AGE
                   value: "30d"
                 - name: RCLONE_DEST
                   value: "mysmb:vaultwarden"
-                
+
                 # --- Rclone SMB Configuration ---
                 - name: RCLONE_CONFIG_MYSMB_TYPE
                   value: "smb"
@@ -222,15 +204,16 @@ spec:
 
 > `SMB_PATH` is deprecated. It is turned into the rclone connection string `:smb:<path>`, which reads the backend from the `RCLONE_SMB_*` environment variables — so this variant needs `RCLONE_SMB_HOST`, `RCLONE_SMB_USER` and `RCLONE_SMB_PASS` instead of the `RCLONE_CONFIG_<REMOTE>_*` variables used in section 1. New setups should use `RCLONE_DEST`.
 
-```
+```yaml
 services:
   vaultwarden-backup:
     # Replace with your actual image tag
     image: benjaminaicheler/vaultwarden-export-rclone:latest
     container_name: vaultwarden-backup
 
-    # Mount your custom CA certificate so the container trusts your 
+    # Mount your custom CA certificate so the container trusts your
     # self-hosted Vaultwarden instance (fixes "self signed certificate" errors).
+    # The file must be readable by uid 10001, the user the container runs as.
     #volumes:
     #  - ./ca.crt:/etc/ssl/custom-ca/ca.crt:ro
 
@@ -239,11 +222,11 @@ services:
       # 1. Vaultwarden Connection & Auth
       # -------------------------------------------------------
       - BW_HOST=https://vault.yourdomain.com
-      
-      # API Keys (Get these from Settings > Account Security > View API Key)
+
+      # API Keys (Get these from Settings → Security → Keys → View API key)
       - BW_CLIENTID=user.xxxx-xxxx-xxxx-xxxx
       - BW_CLIENTSECRET=yyyy_yyyy_yyyy
-      
+
       # Master Password (Required to unlock/decrypt the vault for export)
       - BW_PASSWORD=YourSuperSecretMasterPassword
 
@@ -255,11 +238,11 @@ services:
       # -------------------------------------------------------
       - RCLONE_SMB_HOST=192.168.1.50
       - RCLONE_SMB_USER=backup_user
-      
+
       # IMPORTANT: This must be an OBSCURED password, not plain text.
       # Run 'rclone obscure "yourpassword"' to generate this string.
       - RCLONE_SMB_PASS=v1;000000000000000000000000000000000000;
-      
+
       # The specific sub-folder on the SMB share to save files to
       - SMB_PATH=Backups/Vaultwarden
 
@@ -274,7 +257,7 @@ services:
 
 I'm assuming you created the used secrets.
 
-```
+```yaml
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -287,25 +270,25 @@ spec:
       template:
         spec:
           restartPolicy: OnFailure
-          
+
           #volumes:
           #  - name: ssl-certs
           #    secret:
-          #      secretName: certificate-secret 
-          
+          #      secretName: certificate-secret
+
           containers:
             - name: vault-exporter
               image: benjaminaicheler/vaultwarden-export-rclone:latest
-              
+
               #volumeMounts:
               #  - name: ssl-certs
               #    readOnly: true
               #    mountPath: /etc/ssl/k3s-certs
-              
+
               env:
                 #- name: NODE_EXTRA_CA_CERTS
                 #  value: /etc/ssl/k3s-certs/ca.crt
-                
+
                 # --- Bitwarden Credentials ---
                 - name: BW_HOST
                   valueFrom:
@@ -327,12 +310,12 @@ spec:
                     secretKeyRef:
                       name: vaultwarden-export-creds
                       key: BW_CLIENTSECRET
-                
+
                 # --- SMB Config ---
                 # This is the one custom var the script still needs
                 - name: SMB_PATH
                   value: "Your/Backup/Share/Path"
-                
+
                 # --- rclone Native Env Vars ---
                 - name: RCLONE_SMB_HOST
                   value: "YOUR_SERVER_IP_OR_HOSTNAME"
@@ -346,11 +329,32 @@ spec:
                     secretKeyRef:
                       name: smb-export-creds
                       key: RCLONE_SMB_PASS # Key in secret
-                
+
                 # --- Retention Policy ---
                 - name: CLEANUP_MIN_AGE
                   value: "30d"
 ```
+
+### Encryption and Archiving
+
+If you wish to securely compress and password-protect your Vaultwarden export before uploading it, you can provide the `ARCHIVE_PASSWORD` environment variable.
+
+```bash
+# add the BW_* and RCLONE_CONFIG_* variables of your setup as well
+docker run --rm \
+   -e ARCHIVE_PASSWORD="your-strong-archive-password" \
+   benjaminaicheler/vaultwarden-export-rclone:latest
+```
+
+When this variable is provided, the script uses `7zip` to create an AES-256 encrypted `.7z` archive containing the vault export instead of uploading plain `.json` files.
+
+**Restoring from an encrypted archive:**
+You can use standard unarchiving tools like `7z` to extract the JSON locally:
+```bash
+7z x -p"your-strong-archive-password" vault-export-YYYY-MM-DD_HHMMSS.7z
+```
+
+*Note: Bitwarden's JSON export contains your items, folders and collections, but **not** file attachments. Back those up separately if you rely on them.*
 
 ### 2. Example: Running as a Cron Job
 
@@ -359,10 +363,11 @@ You can set it up via `crontab` on your host machine to run nightly.
 Save your variables in a `.env` file (`/opt/vaultwarden-backup/.env`) and run:
 **(Run the backup every day at 3:00 AM)**
 
-```bash
+```crontab
 0 3 * * * docker run --rm --env-file /opt/vaultwarden-backup/.env benjaminaicheler/vaultwarden-export-rclone:latest
 ```
-See Compose Example for including self-signed Certificates.
+
+For a self-signed Vaultwarden certificate, see the CA certificate lines in the Compose example.
 
 ## Security Considerations
 
