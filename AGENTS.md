@@ -17,7 +17,7 @@ backup container: one POSIX `sh` script, one `Dockerfile`, one workflow, two mir
 | Path | Purpose |
 |------|---------|
 | `export-and-upload.sh` | The entire job: validate config, `bw` login/unlock/export, optional `.7z`, `rclone` upload, retention. |
-| `Dockerfile` | Pinned base images, non-root user `app` (uid/gid `10001`, `HOME=/home/app`). |
+| `Dockerfile` | Pinned base images, the `bw-cli` stage that builds the Bitwarden CLI from source, license files under `/usr/share/licenses/`, non-root user `app` (uid/gid `10001`, `HOME=/home/app`). |
 | `tests/harness.sh`, `tests/shims/` | The smoke-test suite and its `bw`/`7z`/`rclone` stand-ins. |
 | `.github/workflows/build.yml` | PR build + smoke test + harness; publish on `main` (`:dev`) and `v*` (`vX.Y`, `latest`); sync `DOCKERHUB.md` to Docker Hub from `main`. |
 | `README.md`, `DOCKERHUB.md` | Mirrored documentation — see *Documentation* below. |
@@ -56,7 +56,7 @@ These properties are what the tests encode. Do not weaken them to make something
 ```bash
 sh tests/harness.sh          # 50 assertions, needs node; retention cases skip without rclone
 sh -n export-and-upload.sh
-shellcheck -S style export-and-upload.sh
+shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
 ```
 
 - If the harness itself changed, check that it still **fails** on a deliberately broken script.
@@ -90,18 +90,31 @@ shellcheck -S style export-and-upload.sh
 
 ## Documentation
 
-- `README.md` and `DOCKERHUB.md` mirror these sections: intro, *Features*, *Requirements*,
-  *Image tags*, *Environment Variables*, *What a run does*, *Security Considerations*,
-  *License*. Patch **both**, and prove the shared sections identical:
-  `diff <(sed -n '/^## Features/,/^## /p' README.md) <(sed -n '/^## Features/,/^## /p' DOCKERHUB.md)`
+- `README.md` and `DOCKERHUB.md` mirror these sections: intro, *Features*, *Requirements*
+  (with *Image tags*), *Environment Variables*, *What a run does*, *Security Considerations*,
+  *License*. Patch **both**, and prove the shared sections identical with this check (bash; no
+  output means identical):
+
+  ```bash
+  sec() { awk -v h="$2" '$0 == h { on = 1; lvl = index(h, " ") - 1; print; next }
+    on && /^#+ / { if (index($0, " ") - 1 <= lvl) exit } on' "$1"; }
+  for s in '## Features' '## Requirements' '## Environment Variables' '### What a run does' \
+           '## Security Considerations' '## License'; do
+    diff <(sec README.md "$s") <(sec DOCKERHUB.md "$s") > /dev/null || echo "differs: $s"
+  done
+  intro() { sed -n '2,/^## /p' "$1" | grep -v -e '^> ' -e '^- \*\*Source code' | cat -s; }
+  diff <(intro README.md) <(intro DOCKERHUB.md) > /dev/null || echo "differs: intro"
+  ```
+
 - Every documented command must actually run: extract the ```bash blocks, `sh -n` them, and execute
   the `docker run` blocks against a stub `docker` that prints its argv. A `#` comment inside a
   backslash continuation silently truncates the command.
 - Action bumps arrive as Dependabot PRs that rewrite the `@vN` tag. Read the action's release notes before merging a major bump, and check that the workflow still parses (`actionlint`).
 - The AI disclosure is the note under the intro: "This project is developed with AI coding agents." It
   is a GitHub `> [!NOTE]` alert in README and a `> **Note:**` blockquote in DOCKERHUB, because Docker
-  Hub does not render alerts; that is the only intentional difference in the intro. It names no
-  assistant, so it stays true whichever agent works on the project. Keep it in both files.
+  Hub does not render alerts. It names no assistant, so it stays true whichever agent works on the
+  project. Keep it in both files. The only other intentional difference in the intro is DOCKERHUB's
+  "Source code, issues and full documentation" link to the GitHub repository, which README does not need.
 - The `dockerhub-description` job copies `DOCKERHUB.md` into the Docker Hub description on every push to `main`
   (or a manual run on `main`). Docker Hub truncates above 25000 bytes, and the License section is at the end
   of the file, so the smoke job fails when `DOCKERHUB.md` grows past that.

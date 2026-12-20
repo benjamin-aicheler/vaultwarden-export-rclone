@@ -7,8 +7,8 @@ This Dockerized tool exports your Vaultwarden (Bitwarden) vault as JSON, optiona
 
 ## Features
 
-- **Automated Export**: Uses the official `@bitwarden/cli` to securely log in, unlock, and export your vault.
-- **Universal Storage**: Uses `rclone` under the hood, supporting 40+ cloud storage products (S3, WebDAV, SMB, Google Drive, OneDrive, Nextcloud, etc.).
+- **Automated Export**: Uses the official Bitwarden CLI (`bw`), built from source, to securely log in, unlock, and export your vault.
+- **Universal Storage**: Uses `rclone` under the hood, supporting 70+ cloud storage products (S3, WebDAV, SMB, Google Drive, OneDrive, Nextcloud, etc.).
 - **Checked Before Upload**: The exported JSON is parsed and, in archive mode, the `.7z` is verified with `7z t` before anything leaves the container — a broken export never replaces a working backup.
 - **Automatic Cleanup**: Rotates `.json` **and** `.7z` backups older than `CLEANUP_MIN_AGE`; the backup written by the current run is always kept.
 - **Lightweight**: Built on Alpine Linux.
@@ -17,7 +17,7 @@ This Dockerized tool exports your Vaultwarden (Bitwarden) vault as JSON, optiona
 
 You will need the following information from your Vaultwarden / Bitwarden to complete the setup:
 1. Vaultwarden URL (`BW_HOST`)
-2. Bitwarden API Key (Client ID `BW_CLIENTID` & Client Secret `BW_CLIENTSECRET`) - found in Account Settings -> Security -> Keys.
+2. Bitwarden API Key (Client ID `BW_CLIENTID` & Client Secret `BW_CLIENTSECRET`) - found in the web vault under Settings → Security → Keys → View API key.
 3. Master Password (`BW_PASSWORD`)
 
 ### Image tags
@@ -28,7 +28,7 @@ Images are published to Docker Hub (`benjaminaicheler/vaultwarden-export-rclone`
 |-----|---------|
 | `latest` | Last release, same image as the highest `v<X.Y>`. Only moved by a `v*` tag, so it never jumps between releases by itself. |
 | `dev` | Current `main` on every push. Built and smoke-tested, but not a release. |
-| `v<X.Y>` | One release, e.g. `v2.8`. The image tag is the git tag, published verbatim. |
+| `v<X.Y>` | One release, e.g. `v2.11`. The image tag is the git tag, published verbatim. |
 | `sha-<short>` | One specific commit, for pinning a deployment. |
 
 Use `latest` for scheduled backups and pin `sha-…` if you need the exact build to be reproducible.
@@ -47,7 +47,7 @@ Use `latest` for scheduled backups and pin `sha-…` if you need the exact build
 | `ARCHIVE_PASSWORD`| If set, the exported JSON will be compressed and encrypted into a `.7z` archive using this password and AES-256 encryption. | | No |
 | `SMB_PATH` | *Deprecated.* Use `RCLONE_DEST` instead. | | No |
 
-*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount an `rclone.conf` file.*
+*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount an `rclone.conf` file at `/home/app/.config/rclone/rclone.conf`. The container runs as uid `10001`, so the file must be readable by it; backends that use OAuth (e.g. Google Drive, OneDrive) write refreshed tokens back to the file, so mount it writable for those.*
 
 ## Usage Guide
 
@@ -69,21 +69,30 @@ The container is designed to run once, execute the export and upload, and then e
 services:
   vaultwarden-backup:
     image: benjaminaicheler/vaultwarden-export-rclone:latest
+    # Mount your custom CA certificate so the container trusts your
+    # self-hosted Vaultwarden instance (fixes "self signed certificate" errors).
+    # The file must be readable by uid 10001, the user the container runs as.
+    #volumes:
+    #  - ./ca.crt:/etc/ssl/custom-ca/ca.crt:ro
     environment:
       # --- Vaultwarden Settings ---
       - BW_HOST=https://vault.example.com
       - BW_CLIENTID=user.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
       - BW_CLIENTSECRET=your_client_secret
       - BW_PASSWORD=YourMasterPassword123
-      
+      # Point Node.js to the mounted CA certificate
+      #- NODE_EXTRA_CA_CERTS=/etc/ssl/custom-ca/ca.crt
+
       # --- Backup Settings ---
       - CLEANUP_MIN_AGE=30d
       - RCLONE_DEST=mysmb:vaultwarden
-      
+
       # --- Rclone SMB Configuration ---
       - RCLONE_CONFIG_MYSMB_TYPE=smb
       - RCLONE_CONFIG_MYSMB_HOST=192.168.1.10
       - RCLONE_CONFIG_MYSMB_USER=your_smb_user
+      # IMPORTANT: This must be an OBSCURED password, not plain text.
+      # Run 'rclone obscure "yourpassword"' to generate this string.
       - RCLONE_CONFIG_MYSMB_PASS=your_obfuscated_smb_password # Important! See rclone docs on 'rclone obscure'
       - RCLONE_CONFIG_MYSMB_DOMAIN=WORKGROUP # Optional
 ```
@@ -135,9 +144,11 @@ You can set it up via `crontab` on your host machine to run nightly.
 Save your variables in a `.env` file (`/opt/vaultwarden-backup/.env`) and run:
 **(Run the backup every day at 3:00 AM)**
 
-```bash
+```crontab
 0 3 * * * docker run --rm --env-file /opt/vaultwarden-backup/.env benjaminaicheler/vaultwarden-export-rclone:latest
 ```
+
+For a self-signed Vaultwarden certificate, see the CA certificate lines in the Compose example.
 
 ## Security Considerations
 
@@ -155,7 +166,7 @@ Save your variables in a `.env` file (`/opt/vaultwarden-backup/.env`) and run:
 The repository is small on purpose: one POSIX `sh` script, one `Dockerfile`, one workflow.
 
 - `export-and-upload.sh` — the whole job. Runs under BusyBox `ash` in the image, so keep it POSIX (no bashisms). `shellcheck -S style export-and-upload.sh` is expected to stay silent apart from the two known SC2155/SC2046 notes on the `bw unlock` line, whose status masking is deliberate (it is what makes the `if [ -z "$BW_SESSION" ]` check work).
-- `tests/harness.sh` — 15 scenarios against the script with shimmed `bw`/`7z`/`rclone` (`tests/shims`). Run it before touching the script:
+- `tests/harness.sh` — 17 scenarios against the script with shimmed `bw`/`7z`/`rclone` (`tests/shims`). Run it before touching the script:
 
   ```bash
   sh tests/harness.sh
@@ -164,7 +175,7 @@ The repository is small on purpose: one POSIX `sh` script, one `Dockerfile`, one
   It needs `node` (the export is validated with it) and uses a real `rclone` when one is installed; without rclone the two retention cases report `skip`. The script's `/tmp` export files must be cleaned up after every case, which the harness asserts.
 - `.github/workflows/build.yml` — on every pull request: amd64 build, image smoke test (tooling, entrypoint) and the harness **inside the built image**. On `main` and on `v*` tags: multi-arch build pushed to Docker Hub and GHCR (`main` → `dev`, tag → `v<X.Y>`, `latest`). On `main`, `DOCKERHUB.md` also becomes the Docker Hub description; pull requests check that it stays under Docker Hub's 25000-byte limit.
 - Base images and the Bitwarden CLI are pinned (`node:26.15-alpine`, `rclone/rclone:1.76.1` as a build stage so Dependabot sees it, and the Bitwarden CLI source tarball `cli-v2026.11.1` with its sha256). The CLI is built from source as the GPL-only `oss` variant, because the `@bitwarden/cli` package on npm bundles Bitwarden-licensed and proprietary modules that may not be redistributed. Dependabot opens weekly PRs for the base images and for the actions used in the workflow; the CLI pin is a manual bump (`BW_CLI_VERSION` and its checksum in the `Dockerfile`).
-- `README.md` and `DOCKERHUB.md` share their intro, features, env table, "What a run does", image tags and security sections — change both, and keep the shared sections identical.
+- `README.md` and `DOCKERHUB.md` share their intro, *Features*, *Requirements* (with *Image tags*), *Environment Variables*, *What a run does*, *Security Considerations* and *License* — change both and keep these sections identical; `AGENTS.md` has the command that checks it.
 - Commits and documentation are English. `AGENTS.md` holds the rules for automated contributors.
 
 ## License
