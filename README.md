@@ -2,6 +2,9 @@
 
 This Dockerized tool exports your Vaultwarden (Bitwarden) vault as JSON, optionally packs it into a password-protected `.7z` archive, checks the result and uploads it to any storage backend supported by [rclone](https://rclone.org/).
 
+> [!NOTE]
+> This project is developed with AI coding agents.
+
 ## Features
 
 - **Automated Export**: Uses the official `@bitwarden/cli` to securely log in, unlock, and export your vault.
@@ -146,10 +149,6 @@ Save your variables in a `.env` file (`/opt/vaultwarden-backup/.env`) and run:
 - Always ensure your `.env` files or `docker-compose.yml` configs are strictly secured (e.g., `chmod 600`) and owned by `root`/your admin user only.
 - The container runs as the unprivileged user `app` (uid/gid `10001`, `HOME=/home/app`). The Bitwarden CLI needs that home for its configuration; if you bind-mount a directory instead of using an rclone backend, it must be writable for uid `10001`.
 - Consider utilizing a dedicated read-only/backup account in Vaultwarden if practical.
-
-## AI Disclosure
-
-This project was refactored and documented in partnership with **Ikaros**, an agentic coding assistant running on Hermes Agent by Nous Research. All architectural choices, code styles and features (such as the retention filter chain, the export validation and the non-root image) were developed with AI pair programming and reviewed before every merge. Later changes, such as building the Bitwarden CLI from source, were also made with **Claude Code** by Anthropic.
 
 ## Development
 
