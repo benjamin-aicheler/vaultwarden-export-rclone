@@ -19,10 +19,15 @@ updates:
   # The actions are pinned to a commit SHA with the release as a trailing
   # comment (`@<sha> # vX.Y.Z`); Dependabot updates both, so every new release
   # arrives as a PR that is built and smoke-tested before it is merged.
+  # The cooldown proposes a release only once it is 7 days old, so a hijacked
+  # release is usually pulled before it reaches the workflow (these actions get
+  # DOCKERHUB_TOKEN). Security updates skip the cooldown.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: ci

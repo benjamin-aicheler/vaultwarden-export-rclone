@@ -81,7 +81,7 @@ shellcheck -S style export-and-upload.sh tests/harness.sh tests/shims/*
   The smoke test fails if the image still has pending Alpine updates.
 - rclone is consumed through a **`FROM … AS rclone` stage**, not `COPY --from=rclone/rclone:tag`:
   Dependabot only tracks `FROM` lines. Do not "simplify" it back.
-- Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped. The CLI pin
+- Dependabot (`.github/dependabot.yml`) covers the `docker` and `github-actions` ecosystems weekly, grouped; actions only once a release is 7 days old (`cooldown`). The CLI pin
   is invisible to it — bump it by hand: set `BW_CLI_VERSION`, replace the checksum with
   `curl -fsSL https://github.com/bitwarden/clients/archive/refs/tags/cli-v<version>.tar.gz | sha256sum`,
   and verify the flags the script uses against the new build (`config server`, `login --apikey`,
