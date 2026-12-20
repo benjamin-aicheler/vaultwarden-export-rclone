@@ -21,6 +21,7 @@ backup container: one POSIX `sh` script, one `Dockerfile`, one workflow, two mir
 | `tests/harness.sh`, `tests/shims/` | The smoke-test suite and its `bw`/`7z`/`rclone` stand-ins. |
 | `.github/workflows/build.yml` | PR build + smoke test + harness; publish on `main` (`:dev`) and `v*` (`vX.Y`, `latest`); sync `DOCKERHUB.md` to Docker Hub from `main`. |
 | `README.md`, `DOCKERHUB.md` | Mirrored documentation — see *Documentation* below. |
+| `THIRD-PARTY-NOTICES.md` | License, copyright notice and source of every bundled third-party component, plus the license texts they do not ship themselves; copied into the image. |
 
 ## Behaviour contract
 
@@ -79,6 +80,13 @@ shellcheck -S style export-and-upload.sh
   `curl -fsSL https://github.com/bitwarden/clients/archive/refs/tags/cli-v<version>.tar.gz | sha256sum`,
   and verify the flags the script uses against the new build (`config server`, `login --apikey`,
   `unlock --passwordenv … --raw`, `export --output … --format json --session …`, `logout`).
+- **Third-party notices:** when a change adds, removes or replaces a shipped component — a `FROM`
+  line, an `apk add` package, a new runtime dependency of the Bitwarden CLI, or a base-image bump
+  that changes `apk list -I` — update `THIRD-PARTY-NOTICES.md` in the same PR. Take copyright
+  lines and license texts from the upstream source at the shipped version, never from memory. MIT,
+  BSD and ISC need the copyright notice, GPL-2.0, MPL-2.0 and Apache-2.0 the license text. Keep
+  the file name: `.dockerignore` excludes every other `*.md`, and the smoke test checks the file
+  in the image. README and DOCKERHUB only link to it.
 
 ## Documentation
 

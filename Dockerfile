@@ -49,8 +49,10 @@ RUN apk add --no-cache 7zip 7zip-doc && \
 COPY export-and-upload.sh /usr/local/bin/export-and-upload.sh
 RUN chmod +x /usr/local/bin/export-and-upload.sh
 
-# Apache-2.0 section 4(a): recipients of the image get a copy of the license
-COPY LICENSE /usr/share/licenses/vaultwarden-export-rclone/LICENSE
+# Apache-2.0 section 4(a): recipients of the image get a copy of the license.
+# THIRD-PARTY-NOTICES.md carries the notices and license texts that the bundled
+# components do not ship themselves (rclone, the Alpine packages, ...).
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/licenses/vaultwarden-export-rclone/
 
 # Run unprivileged. The Bitwarden CLI keeps its session under $HOME/.config, so
 # the user needs its own writable home; the fixed uid makes bind mounts predictable.
