@@ -156,8 +156,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          # pull requests are built for amd64 only and never pushed
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
+          # pull requests build both platforms too (so an arm64 break shows up
+          # before the merge), but are never pushed
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
