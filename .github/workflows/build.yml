@@ -21,6 +21,8 @@ jobs:
   smoke:
     name: smoke test (amd64)
     runs-on: ubuntu-latest
+    # a normal run takes 2-5 minutes; the default limit is 6 hours
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -118,6 +120,7 @@ jobs:
     # never push an image the smoke test has not passed
     needs: smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -182,6 +185,7 @@ jobs:
     needs: [smoke, publish]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
