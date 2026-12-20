@@ -25,8 +25,8 @@ RUN tar -xzf /tmp/clients.tar.gz --strip-components=1 && \
     cp /src/LICENSE.txt /src/LICENSE_GPL.txt /out/licenses/
 
 # The workflow builds this stage without the build cache (no-cache-filters), so
-# the `apk upgrade` below runs on every build and not only when node:26.15-alpine
-# itself is rebuilt.
+# the `apk upgrade` below runs on every build and not only when the node base
+# image itself is rebuilt.
 FROM node:26.15-alpine AS runtime
 
 # Copy the pre-compiled rclone binary and the CA bundle from the rclone image
