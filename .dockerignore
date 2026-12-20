@@ -1,5 +1,6 @@
-# Only Dockerfile, export-and-upload.sh and LICENSE are needed in the build context.
+# Only Dockerfile, export-and-upload.sh, LICENSE and THIRD-PARTY-NOTICES.md are needed in the build context.
 .git
 .github
 tests
 *.md
+!THIRD-PARTY-NOTICES.md
