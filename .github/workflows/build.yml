@@ -61,6 +61,8 @@ jobs:
             fi
             test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt && echo "bw license ok"
             grep -q "Apache License" /usr/share/licenses/vaultwarden-export-rclone/LICENSE && echo "project license ok"
+            grep -q "Node.js is licensed" /usr/share/licenses/node/LICENSE || { echo "Node.js license missing"; exit 1; }
+            echo "node license ok"
             notices=/usr/share/licenses/vaultwarden-export-rclone/THIRD-PARTY-NOTICES.md
             grep -q "^# Third-Party Notices" "$notices" && echo "third-party notices ok"
             # every installed Alpine package (by origin) must be named in the notices,
