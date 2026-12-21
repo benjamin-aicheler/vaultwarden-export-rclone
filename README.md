@@ -29,9 +29,9 @@ Images are published to Docker Hub (`benjaminaicheler/vaultwarden-export-rclone`
 | `latest` | Last release, same image as the highest `v<X.Y>`. Only moved by a `v*` tag, so it never jumps between releases by itself. |
 | `dev` | Current `main` on every push. Built and smoke-tested, but not a release. |
 | `v<X.Y>` | One release, e.g. `v2.11`. The image tag is the git tag, published verbatim. |
-| `sha-<short>` | One specific commit, for pinning a deployment. |
+| `sha-<short>` | Built from one specific commit. Pushed again with a new digest when that commit is rebuilt, e.g. by its release tag. |
 
-Use `latest` for scheduled backups and pin `sha-…` if you need the exact build to be reproducible.
+Use `latest` for scheduled backups. To pin the exact image, use its digest (`benjaminaicheler/vaultwarden-export-rclone@sha256:…`, shown by `docker buildx imagetools inspect <image>:<tag>`): only the digest never moves.
 
 ## Environment Variables
 
