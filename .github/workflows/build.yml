@@ -49,6 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --entrypoint sh local/vaultwarden-export-rclone:test -c '
+            # `set -e` does not stop at a failure left of `&&` or inside a pipe,
+            # so every check below exits explicitly
             set -e
             bw --version
             # the CLI must be the GPL-only "oss" build, not the npm "bit" build;
@@ -59,12 +61,15 @@ jobs:
             if grep -rq commercial-sdk-internal "$cli"; then
               echo "Bitwarden CLI contains the proprietary commercial SDK"; exit 1
             fi
-            test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt && echo "bw license ok"
-            grep -q "Apache License" /usr/share/licenses/vaultwarden-export-rclone/LICENSE && echo "project license ok"
+            test -s /usr/share/licenses/bitwarden-cli/LICENSE_GPL.txt || { echo "Bitwarden CLI license missing"; exit 1; }
+            echo "bw license ok"
+            grep -q "Apache License" /usr/share/licenses/vaultwarden-export-rclone/LICENSE || { echo "project license missing"; exit 1; }
+            echo "project license ok"
             grep -q "Node.js is licensed" /usr/share/licenses/node/LICENSE || { echo "Node.js license missing"; exit 1; }
             echo "node license ok"
             notices=/usr/share/licenses/vaultwarden-export-rclone/THIRD-PARTY-NOTICES.md
-            grep -q "^# Third-Party Notices" "$notices" && echo "third-party notices ok"
+            grep -q "^# Third-Party Notices" "$notices" || { echo "THIRD-PARTY-NOTICES.md missing"; exit 1; }
+            echo "third-party notices ok"
             # every installed Alpine package (by origin) must be named in the notices,
             # so a base-image bump that adds one fails here instead of going unnoticed
             origins=$(apk list -I 2>/dev/null | sed -E "s/.*[{]([^}]*)[}].*/\1/" | sort -u)
@@ -75,10 +80,14 @@ jobs:
             done
             if [ -n "$missing" ]; then echo "not named in THIRD-PARTY-NOTICES.md:$missing"; exit 1; fi
             echo "notices name every Alpine package"
-            grep -q "GNU LGPL" /usr/share/licenses/7zip/License.txt && echo "7-Zip license ok"
-            rclone version | head -n 1
-            7z i >/dev/null && echo "7z ok"
-            sh -n /usr/local/bin/export-and-upload.sh && echo "script syntax ok"
+            grep -q "GNU LGPL" /usr/share/licenses/7zip/License.txt || { echo "7-Zip license missing"; exit 1; }
+            echo "7-Zip license ok"
+            # no pipefail in this shell: run rclone outside the pipe so a failure counts
+            v=$(rclone version); echo "$v" | head -n 1
+            7z i >/dev/null || { echo "7z does not run"; exit 1; }
+            echo "7z ok"
+            sh -n /usr/local/bin/export-and-upload.sh || { echo "script has a syntax error"; exit 1; }
+            echo "script syntax ok"
           '
 
       - name: No pending Alpine updates in the image
