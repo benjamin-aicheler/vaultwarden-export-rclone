@@ -47,7 +47,7 @@ Use `latest` for scheduled backups and pin `sha-…` if you need the exact build
 | `ARCHIVE_PASSWORD`| If set, the exported JSON will be compressed and encrypted into a `.7z` archive using this password and AES-256 encryption. | | No |
 | `SMB_PATH` | *Deprecated.* Use `RCLONE_DEST` instead. | | No |
 
-*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount an `rclone.conf` file at `/home/app/.config/rclone/rclone.conf`. The container runs as uid `10001`, so the file must be readable by it; backends that use OAuth (e.g. Google Drive, OneDrive) write refreshed tokens back to the file, so mount it writable for those.*
+*Note: You must also pass your `rclone` backend configuration via environment variables (e.g., `RCLONE_CONFIG_MYREMOTE_TYPE`, `RCLONE_CONFIG_MYREMOTE_PROVIDER`, etc.) based on your desired storage format, or mount the directory that holds your `rclone.conf` at `/home/app/.config/rclone`. The container runs as uid `10001`, so the file must be readable by it. Backends that use OAuth (e.g. Google Drive, OneDrive) write refreshed tokens back to the config: for those the directory must be writable by uid `10001` (e.g. `chown -R 10001:10001`), because rclone saves the config as a new file in that directory and renames it over the old one, which a single-file mount does not allow.*
 
 ## Usage Guide
 
