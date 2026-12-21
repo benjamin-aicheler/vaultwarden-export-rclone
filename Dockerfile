@@ -35,11 +35,18 @@ COPY --from=rclone /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certific
 
 # Apply the Alpine security updates the base image does not have yet, install
 # 7zip and the Bitwarden CLI built above (npm fetches its runtime
-# dependencies), and keep both license texts. 7-Zip's license requires binary
+# dependencies), and keep the license texts. 7-Zip's license requires binary
 # redistributions to carry its license information; Alpine ships it only in
-# 7zip-doc, which is removed again after the copy.
+# 7zip-doc, which is removed again after the copy. The node image has Node.js's
+# LICENSE at /usr/local/LICENSE on amd64 only (arm64 is built from source and
+# does not install it), so fetch the text for the installed version on every
+# platform.
 COPY --from=bw-cli /out/ /tmp/bw-cli/
 RUN apk upgrade --no-cache && \
+    mkdir -p /usr/share/licenses/node && \
+    wget -qO /usr/share/licenses/node/LICENSE \
+        "https://raw.githubusercontent.com/nodejs/node/$(node -v)/LICENSE" && \
+    grep -q "Node.js is licensed" /usr/share/licenses/node/LICENSE && \
     apk add --no-cache 7zip 7zip-doc && \
     mkdir -p /usr/share/licenses/7zip && \
     cp /usr/share/doc/7zip/License.txt /usr/share/doc/7zip/copying.txt /usr/share/licenses/7zip/ && \
